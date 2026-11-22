@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import type { AuthEnv } from '../../_lib/auth';
 import { getDb } from '../../_lib/db';
-import { user } from '../../_lib/db/schema';
+import { session, user } from '../../_lib/db/schema';
+import { blockEmail, findEmailBlock, normalizeEmail, unblockEmail } from '../../_lib/emailBlock';
 import {
   loadReviewSnapshot,
   renderProfileFacts,
@@ -19,7 +20,11 @@ import {
  *   suspend → profile_public=false + profile_suspended_at=now. Every public
  *             read already requires profile_public, so the profile, share
  *             preview, booking form and café attributions all disappear.
- *   restore → clears the suspension and makes the profile public again.
+ *   ban     → suspend + put the account's email on the sign-in blocklist
+ *             + delete its sessions (signed out everywhere, can't sign
+ *             back in by magic link or Google, can't re-sign-up).
+ *   restore → clears the suspension (and any exact-address ban) and makes
+ *             the profile public again.
  */
 
 const esc = (s: string) =>
@@ -50,15 +55,50 @@ ${body}
 const BTN =
   'padding:10px 18px;border:0;border-radius:999px;font:inherit;font-weight:600;cursor:pointer;color:#fff';
 
-function actionForm(userId: string, token: string, action: 'suspend' | 'restore'): string {
-  const label = action === 'suspend' ? 'Take profile down' : 'Restore profile';
-  const bg = action === 'suspend' ? '#b3261e' : '#4d7c0f';
-  return `<form method="post" style="margin-top:20px">
+type Action = 'suspend' | 'ban' | 'restore';
+
+const ACTION_STYLE: Record<Action, { label: string; bg: string }> = {
+  suspend: { label: 'Take profile down', bg: '#b3261e' },
+  ban: { label: 'Ban account', bg: '#5c0f0a' },
+  restore: { label: 'Restore profile', bg: '#4d7c0f' },
+};
+
+function actionForm(userId: string, token: string, action: Action): string {
+  const { label, bg } = ACTION_STYLE[action];
+  return `<form method="post" style="display:inline-block;margin:20px 8px 0 0">
 <input type="hidden" name="u" value="${esc(userId)}">
 <input type="hidden" name="t" value="${esc(token)}">
 <input type="hidden" name="action" value="${action}">
 <button type="submit" style="${BTN};background:${bg}">${label}</button>
 </form>`;
+}
+
+/** Buttons for the current state. A domain-level block can't be lifted
+ *  from here (it covers other people), so it's only reported. */
+async function renderPage(
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  token: string,
+  origin: string,
+  title?: string,
+): Promise<Response> {
+  const p = await loadReviewSnapshot(db, userId);
+  if (!p) return page('Account not found', '<p>This account no longer exists.</p>', 404);
+  const block = await findEmailBlock(db, p.email);
+  const exactBan = block?.value === normalizeEmail(p.email);
+  const banNote = block
+    ? `<p style="margin-top:16px;color:#b3261e;font-size:14px"><strong>Sign-in blocked</strong> (${esc(
+        block.value.startsWith('@') ? `domain ${block.value}` : 'this address',
+      )}${block.reason ? ` — ${esc(block.reason)}` : ''})</p>`
+    : '';
+  const actions: Action[] = [];
+  if (p.profileSuspendedAt || exactBan) actions.push('restore');
+  else actions.push('suspend');
+  if (!block) actions.push('ban');
+  return page(
+    title ?? (p.username ? `Review @${p.username}` : 'Review profile'),
+    renderProfileFacts(p, origin) + banNote + actions.map((a) => actionForm(userId, token, a)).join(''),
+  );
 }
 
 async function authorise(env: AuthEnv, userId: string | null, token: string | null) {
@@ -73,14 +113,7 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ request, env }) => 
   if (!(await authorise(env, userId, token))) {
     return page('Link invalid or expired', '<p>Open the latest review email for a fresh link.</p>', 403);
   }
-  const db = getDb(env);
-  const p = await loadReviewSnapshot(db, userId!);
-  if (!p) return page('Account not found', '<p>This account no longer exists.</p>', 404);
-  return page(
-    p.username ? `Review @${p.username}` : 'Review profile',
-    renderProfileFacts(p, url.origin) +
-      actionForm(userId!, token!, p.profileSuspendedAt ? 'restore' : 'suspend'),
-  );
+  return renderPage(getDb(env), userId!, token!, url.origin);
 };
 
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
@@ -88,29 +121,39 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   const userId = (form?.get('u') as string | null) ?? null;
   const token = (form?.get('t') as string | null) ?? null;
   const action = form?.get('action');
-  if (!(await authorise(env, userId, token)) || (action !== 'suspend' && action !== 'restore')) {
+  if (
+    !(await authorise(env, userId, token)) ||
+    (action !== 'suspend' && action !== 'ban' && action !== 'restore')
+  ) {
     return page('Link invalid or expired', '<p>Open the latest review email for a fresh link.</p>', 403);
   }
   const db = getDb(env);
-  if (action === 'suspend') {
+  if (action === 'suspend' || action === 'ban') {
     await db
       .update(user)
       .set({ profilePublic: false, profileSuspendedAt: new Date(), updatedAt: new Date() })
       .where(eq(user.id, userId!));
-    console.warn('[admin] profile suspended', { userId });
+    if (action === 'ban') {
+      const p = await loadReviewSnapshot(db, userId!);
+      if (p) await blockEmail(db, p.email, 'admin-ban', userId!);
+      // Sessions are read from the DB on every request (no cookie
+      // cache), so deleting the rows signs them out immediately.
+      await db.delete(session).where(eq(session.userId, userId!));
+    }
+    console.warn(`[admin] profile ${action === 'ban' ? 'banned' : 'suspended'}`, { userId });
   } else {
     const current = await loadReviewSnapshot(db, userId!);
+    if (current) await unblockEmail(db, current.email);
     await db
       .update(user)
       .set({ profilePublic: !!current?.username, profileSuspendedAt: null, updatedAt: new Date() })
       .where(eq(user.id, userId!));
     console.warn('[admin] profile restored', { userId });
   }
-  const p = await loadReviewSnapshot(db, userId!);
-  if (!p) return page('Account not found', '<p>This account no longer exists.</p>', 404);
-  return page(
-    action === 'suspend' ? 'Profile taken down' : 'Profile restored',
-    renderProfileFacts(p, new URL(request.url).origin) +
-      actionForm(userId!, token!, action === 'suspend' ? 'restore' : 'suspend'),
-  );
+  const titles: Record<Action, string> = {
+    suspend: 'Profile taken down',
+    ban: 'Account banned',
+    restore: 'Profile restored',
+  };
+  return renderPage(db, userId!, token!, new URL(request.url).origin, titles[action]);
 };

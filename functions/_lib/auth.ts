@@ -1,10 +1,14 @@
 import type { SpendCapEnv } from './spendCap';
 import { betterAuth } from 'better-auth';
 import { magicLink } from 'better-auth/plugins';
+import { APIError } from 'better-auth/api';
+import { eq } from 'drizzle-orm';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { Resend } from 'resend';
 import { sendEmail } from './sendEmail';
 import { getDb, type DbEnv } from './db';
+import { user as userTable } from './db/schema';
+import { isEmailBlocked } from './emailBlock';
 
 export interface AuthEnv extends DbEnv, SpendCapEnv {
   AUTH_SECRET: string;
@@ -144,6 +148,33 @@ export function createAuth(env: AuthEnv) {
         busyCalendarLastErrorAt: { type: 'date', required: false, input: false },
       },
     },
+    /* Blocklist gate (see _lib/emailBlock). Enforced at the DB layer so
+     * it covers every sign-in path — magic-link verify and the Google
+     * callback alike — not just the magic-link send preflight:
+     *   user.create    → a blocked address can't get a fresh account
+     *   session.create → an existing banned account can't sign back in
+     * Throwing aborts the request; Google's callback turns it into an
+     * error redirect. */
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (u) => {
+            if (await isEmailBlocked(db, u.email)) throw blockedError();
+          },
+        },
+      },
+      session: {
+        create: {
+          before: async (s) => {
+            const [row] = await db
+              .select({ email: userTable.email })
+              .from(userTable)
+              .where(eq(userTable.id, s.userId));
+            if (row && (await isEmailBlocked(db, row.email))) throw blockedError();
+          },
+        },
+      },
+    },
     session: {
       expiresIn: 60 * 60 * 24 * 30, // 30d
       updateAge: 60 * 60 * 24, // refresh once a day
@@ -165,6 +196,13 @@ export function createAuth(env: AuthEnv) {
         },
       }),
     ],
+  });
+}
+
+function blockedError(): APIError {
+  return APIError.from('FORBIDDEN', {
+    code: 'EMAIL_BLOCKED',
+    message: "This email address can't be used to sign in.",
   });
 }
 

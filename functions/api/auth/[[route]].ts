@@ -2,6 +2,8 @@ import { createAuth, type AuthEnv } from '../../_lib/auth';
 import { rateLimit, rateLimitResponse } from '../../_lib/rateLimit';
 import { isDisposableEmail } from '../../_lib/disposableEmail';
 import { verifyTurnstile } from '../../_lib/turnstile';
+import { isEmailBlocked, normalizeEmail } from '../../_lib/emailBlock';
+import { getDb } from '../../_lib/db';
 
 /** Better Auth-shaped error body: its client exposes `code` / `message`
  *  as error.code / error.message. */
@@ -57,6 +59,13 @@ export const onRequest: PagesFunction<AuthEnv> = async ({ request, env, waitUnti
       return authError('DISPOSABLE_EMAIL', 'Disposable email addresses are not allowed.', 400);
     }
 
+    /* Banned address/domain — refuse before sending anything. The DB
+     * hooks in auth.ts are the real gate (they also cover Google); this
+     * just saves a pointless email and gives a clear message. */
+    if (emailKey && (await isEmailBlocked(getDb(env), emailKey))) {
+      return authError('EMAIL_BLOCKED', "This email address can't be used to sign in.", 403);
+    }
+
     /* Bot check. Token rides in a header rather than the JSON body so
      * Better Auth's body schema never sees it. Runs before the per-email
      * limiter so a bot spamming someone's inbox can't burn that inbox's
@@ -73,12 +82,19 @@ export const onRequest: PagesFunction<AuthEnv> = async ({ request, env, waitUnti
       }
     }
 
-    /* Per-email cap — protects a specific inbox from a rotating-IP attacker. */
+    /* Per-inbox cap — protects a specific inbox from a rotating-IP
+     * attacker. Keyed on the normalized address so `a+1@` / `a.b@gmail`
+     * aliases of one inbox share a single budget. */
     if (emailKey) {
       const emailResult = await rateLimit(
         request,
         { waitUntil },
-        { bucket: 'auth-ml-email', limit: 3, windowSec: 3600, keyOverride: emailKey },
+        {
+          bucket: 'auth-ml-email',
+          limit: 3,
+          windowSec: 3600,
+          keyOverride: normalizeEmail(emailKey),
+        },
       );
       if (!emailResult.ok) return rateLimitResponse(emailResult);
     }

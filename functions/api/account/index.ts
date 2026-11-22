@@ -13,6 +13,7 @@ import { getSessionUser, jsonError, jsonErrorCoded } from '../../_lib/passport';
 import { cleanProfileText, profileTextIssue } from '../../../src/utils/profileText';
 import { notifyProfileReview } from '../../_lib/profileReview';
 import { deleteAvatarObjects } from '../../_lib/avatarStore';
+import { blockEmail } from '../../_lib/emailBlock';
 import {
   GoogleMapsError,
   fetchPlaceWebsiteUri,
@@ -96,6 +97,17 @@ export const onRequestDelete: PagesFunction<AuthEnv> = async ({ request, env }) 
   }
 
   const db = getDb(env);
+  /* A taken-down profile lives on the user row, so deleting the account
+   * would erase the takedown and let the same person sign straight back
+   * up and republish. Carry it over to the email blocklist first. */
+  const [row] = await db
+    .select({ email: user.email, suspendedAt: user.profileSuspendedAt })
+    .from(user)
+    .where(eq(user.id, sessionUser.id));
+  if (row?.suspendedAt) {
+    await blockEmail(db, row.email, 'deleted-while-suspended', sessionUser.id);
+    console.warn('[account] suspended user deleted account; email blocked', { userId: sessionUser.id });
+  }
   await db.delete(user).where(eq(user.id, sessionUser.id));
   // The uploaded photo lives in R2, outside the cascade — delete it too or
   // it stays public at its predictable URL after the account is gone.

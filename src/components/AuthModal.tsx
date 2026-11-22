@@ -44,6 +44,14 @@ function GoogleGlyph() {
 
 type Phase = 'idle' | 'sending' | 'sent' | 'error';
 
+/** Server error codes (functions/api/auth/[[route]].ts preflight) with
+ *  localized copy; anything else falls back to the server message. */
+const AUTH_ERROR_KEYS: Record<string, string> = {
+  DISPOSABLE_EMAIL: 'auth.disposableEmail',
+  EMAIL_BLOCKED: 'auth.emailBlocked',
+  TURNSTILE_FAILED: 'auth.turnstileFailed',
+};
+
 /**
  * Build a Better-Auth-safe relative callbackURL from the current page.
  *
@@ -174,13 +182,8 @@ export function AuthModal({ open, onClose, callbackURL }: AuthModalProps) {
       );
       if (error) {
         setPhase('error');
-        setErrorMsg(
-          error.code === 'DISPOSABLE_EMAIL'
-            ? t('auth.disposableEmail')
-            : error.code === 'TURNSTILE_FAILED'
-              ? t('auth.turnstileFailed')
-              : (error.message ?? t('auth.error')),
-        );
+        const key = error.code ? AUTH_ERROR_KEYS[error.code] : undefined;
+        setErrorMsg(key ? t(key) : (error.message ?? t('auth.error')));
         return;
       }
       setPhase('sent');

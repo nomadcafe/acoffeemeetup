@@ -409,3 +409,21 @@ export const starredShops = sqliteTable(
     userIdx: index('starred_shops_user_idx').on(t.userId),
   }),
 );
+
+/**
+ * Addresses / domains refused at sign-in (magic link and Google). `value`
+ * is either a normalized address (see normalizeEmail in _lib/emailBlock)
+ * or `@domain` for a whole-domain block. Rows are written by the admin
+ * "Ban account" action and automatically when a suspended user deletes
+ * their account (so deleting and re-signing-up doesn't escape a takedown).
+ * Domain blocks are added by hand:
+ *   wrangler d1 execute acoffee-prod --env production --remote \
+ *     --command "INSERT INTO blocked_emails (value, reason, created_at) VALUES ('@example.com', 'manual', unixepoch()*1000)"
+ * `user_id` is informational only (no FK) — it must survive account deletion.
+ */
+export const blockedEmails = sqliteTable('blocked_emails', {
+  value: text('value').primaryKey(),
+  reason: text('reason'),
+  userId: text('user_id'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
