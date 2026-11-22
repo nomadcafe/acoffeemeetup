@@ -1,3 +1,4 @@
+import { rateLimit, rateLimitResponse } from '../../_lib/rateLimit';
 import { z } from 'zod';
 import type { AuthEnv } from '../../_lib/auth';
 import { getDb } from '../../_lib/db';
@@ -44,7 +45,7 @@ const InputSchema = z.object({
 
 const PROPOSAL_TTL_MS = 72 * 60 * 60_000; // 3 days; matches "let me think on it"
 
-export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env, waitUntil }) => {
   let input: z.infer<typeof InputSchema>;
   try {
     input = InputSchema.parse(await request.json());
@@ -71,6 +72,17 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   if (!sessionUser) {
     return jsonError('Sign in to create a proposal', 401);
   }
+
+  /* Per-user cap. Proposals only email their own sender, so this isn't
+   * about spam — it stops a script with one session from filling D1.
+   * 30/hour is far beyond anyone planning real coffees. */
+  const userLimit = await rateLimit(request, { waitUntil }, {
+    bucket: 'proposal-create-user',
+    limit: 30,
+    windowSec: 3600,
+    keyOverride: sessionUser.id,
+  });
+  if (!userLimit.ok) return rateLimitResponse(userLimit);
 
   const id = crypto.randomUUID();
   const now = new Date();
