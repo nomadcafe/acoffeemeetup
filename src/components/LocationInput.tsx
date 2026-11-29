@@ -6,6 +6,7 @@ import {
   useAddressAutocomplete,
   type UseAddressAutocomplete,
 } from '../hooks/useAddressAutocomplete';
+import { InviteLinkButton } from './InviteLinkButton';
 import { SearchFilters } from './SearchFilters';
 import styles from './LocationInput.module.css';
 import { PARTY_COLORS } from '../utils/partyColors';
@@ -198,6 +199,12 @@ export function LocationInput({ inlineFilters = false }: LocationInputProps) {
         {isLoading ? t('location.searching') : t('location.findButton')}
       </button>
 
+      {/* Only before the second address is known: once both are typed,
+          the normal search is the shorter path. */}
+      {!addressB.trim() ? (
+        <InviteLinkButton size={showC ? 3 : 2} origin={addressA} disabled={isLoading} />
+      ) : null}
+
       {addressA.trim() || addressB.trim() ? (
         <div className={styles.templateActions}>
           <button
@@ -315,7 +322,7 @@ export function LocationInput({ inlineFilters = false }: LocationInputProps) {
   );
 }
 
-interface AddressFieldProps {
+export interface AddressFieldProps {
   id: string;
   inputRef: RefObject<HTMLInputElement | null>;
   label: string;
@@ -326,7 +333,7 @@ interface AddressFieldProps {
   autocomplete: UseAddressAutocomplete;
 }
 
-function AddressField({
+export function AddressField({
   id,
   inputRef,
   label,

@@ -308,6 +308,54 @@ export const proposals = sqliteTable(
   }),
 );
 
+// Group invite links — `acoffee.com/m/<id>`. The organizer doesn't know
+// everyone's address, so each person opens the link and types their own
+// starting point. Once enough people are in, anyone in the group runs the
+// normal search with those origins (?a=&b=&c=). Like proposals, the id is
+// the secret and nobody needs an account.
+export const meetups = sqliteTable(
+  'meetups',
+  {
+    id: text('id').primaryKey(),
+    /** Set when a signed-in user created it — they get one "everyone's
+     *  in" email when the group fills. Null for anonymous organizers. */
+    organizerUserId: text('organizer_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    /** Expected party count, 2 or 3 — the search handles at most three. */
+    size: integer('size').notNull(),
+    /** Guards the "everyone's in" email so it sends once. */
+    readyNotifiedAt: integer('ready_notified_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => ({
+    expiresIdx: index('meetups_expires_idx').on(t.expiresAt),
+  }),
+);
+
+// One row per person who added their starting point to a meetup. `key`
+// is a random secret only that person's browser holds — it's how they
+// edit or withdraw their own entry, and it's never returned to anyone else.
+export const meetupParticipants = sqliteTable(
+  'meetup_participants',
+  {
+    key: text('key').primaryKey(),
+    meetupId: text('meetup_id')
+      .notNull()
+      .references(() => meetups.id, { onDelete: 'cascade' }),
+    name: text('name').notNull().default(''),
+    /** What they typed or picked — a station or neighborhood is enough.
+     *  Visible to everyone holding the link. */
+    origin: text('origin').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => ({
+    meetupIdx: index('meetup_participants_meetup_idx').on(t.meetupId, t.createdAt),
+  }),
+);
+
 // Featured cafés on the public profile — replaces the v1 single-cafe
 // `user.owner_cafe_*` columns. Up to 5 per user, each with its own
 // relation (owned/favorite), a short "why" note, up to 4 typed external

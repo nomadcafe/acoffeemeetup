@@ -1,0 +1,361 @@
+.app {
+  min-height: 100dvh;
+  background: var(--ac-page-bg);
+  color: var(--ac-text);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Mirror App.css .header so the proposal page feels of-the-same-app
+ * as home / Account / Bookings / Passport / Updates: surface bg,
+ * hairline border-bottom, sticky to top, dark wordmark. */
+.header {
+  background: var(--ac-surface);
+  color: var(--ac-text);
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--ac-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.headerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  max-width: 1280px;
+  margin: 0 auto;
+  min-height: 2.75rem;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--ac-font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variation-settings: 'opsz' 36;
+  text-decoration: none;
+  color: var(--ac-text);
+  transition: opacity var(--ac-motion-fast);
+}
+
+.logo:hover {
+  opacity: 0.85;
+}
+
+.logo:focus-visible {
+  outline: 2px solid var(--ac-accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+@media (min-width: 768px) {
+  .header {
+    padding: 0.55rem 1.5rem;
+  }
+
+  .logo {
+    font-size: 1.7rem;
+  }
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+.card {
+  background: var(--ac-surface);
+  border-radius: var(--ac-radius-lg);
+  padding: 1.4rem 1.4rem 1.6rem;
+  box-shadow: var(--ac-shadow-card);
+}
+
+.lead {
+  font-size: 0.85rem;
+  color: var(--ac-text-muted);
+  margin: 0 0 0.4rem;
+}
+
+.title {
+  font-family: var(--ac-font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ac-text);
+  margin: 0 0 1rem;
+  line-height: 1.15;
+}
+
+
+.progress {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ac-accent-2);
+  margin: -0.5rem 0 1rem;
+}
+
+.slots {
+  list-style: none;
+  margin: 0 0 1.1rem;
+  padding: 0;
+  border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius-md);
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+}
+
+.slot + .slot {
+  border-top: 1px solid var(--ac-border);
+}
+
+.slotEmpty {
+  color: var(--ac-text-muted);
+}
+
+.marker {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  border: 2px solid transparent;
+  box-sizing: border-box;
+}
+
+.slotEmpty .marker {
+  background: transparent;
+  border-style: dashed;
+}
+
+.slotBody {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.slotName {
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.youBadge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--ac-radius-pill);
+  background: var(--ac-surface-tinted);
+  color: var(--ac-accent);
+}
+
+.slotOrigin {
+  font-size: 0.85rem;
+  color: var(--ac-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slotWaiting {
+  flex: 1;
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.form {
+  margin: 0 0 1rem;
+}
+
+.fields {
+  border: 1px solid var(--ac-border-strong);
+  border-radius: var(--ac-radius-md);
+  background: var(--ac-surface);
+}
+
+.fieldRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.8rem 0.9rem;
+  position: relative;
+}
+
+.fieldRow + .fieldRow {
+  border-top: 1px solid var(--ac-border);
+}
+
+.fieldRow:focus-within {
+  z-index: 1;
+}
+
+.fieldLabel {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ac-text-muted);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.fieldInput {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 1rem;
+  color: var(--ac-text);
+  outline: none;
+  font-family: inherit;
+}
+
+.privacy {
+  font-size: 0.78rem;
+  color: var(--ac-text-muted);
+  line-height: 1.45;
+  margin: 0.55rem 0 0.9rem;
+}
+
+.error {
+  font-size: 0.85rem;
+  color: var(--ac-danger);
+  margin: 0 0 0.75rem;
+}
+
+.formActions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.6rem;
+}
+
+.btnPrimary,
+.btnSecondary,
+.btnShare {
+  display: block;
+  width: 100%;
+  appearance: none;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--ac-radius-pill);
+  cursor: pointer;
+  transition: background var(--ac-motion-fast), box-shadow var(--ac-motion-fast);
+}
+
+.btnPrimary {
+  border: 0;
+  background: var(--ac-accent-2);
+  color: #fff;
+  box-shadow: var(--ac-shadow-cta);
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: var(--ac-accent-2-dark);
+}
+
+.btnSecondary {
+  border: 1px solid var(--ac-accent-2);
+  background: var(--ac-surface);
+  color: var(--ac-accent-2-dark);
+}
+
+.btnShare {
+  border: 0;
+  background: var(--ac-primary);
+  color: var(--ac-on-primary);
+  margin-bottom: 0.75rem;
+}
+
+.btnShare:hover {
+  background: var(--ac-primary-hover);
+}
+
+.btnPrimary:focus-visible,
+.btnSecondary:focus-visible,
+.btnShare:focus-visible {
+  outline: none;
+  box-shadow: var(--ac-focus-ring-2);
+}
+
+.btnPrimary:disabled,
+.btnSecondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.linkBtn,
+.linkBtnDanger {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0.5rem 0.25rem;
+  min-height: 44px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ac-accent);
+  cursor: pointer;
+}
+
+.linkBtnDanger {
+  color: var(--ac-danger);
+}
+
+.linkBtn:focus-visible,
+.linkBtnDanger:focus-visible {
+  outline: 2px solid var(--ac-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.note {
+  margin: 1rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ac-text-muted);
+  line-height: 1.5;
+}
+
+.errorBox {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--ac-text-muted);
+}
+
+.errorEmoji {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+.errorCta {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.55rem 1rem;
+  background: var(--ac-accent);
+  color: #fff;
+  border-radius: var(--ac-radius-pill);
+  text-decoration: none;
+  font-weight: 600;
+}

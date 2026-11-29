@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { AuthEnv } from './auth';
 import { getDb } from './db';
-import { apiSpend, bookingAttempts, bookings, proposals, verification } from './db/schema';
+import { apiSpend, bookingAttempts, bookings, meetups, proposals, verification } from './db/schema';
 import { stampVisit } from './passport';
 
 /**
@@ -42,6 +42,7 @@ export async function runBookingGc(env: AuthEnv): Promise<{
   unconfirmedDeleted: number;
   attemptLogDeleted: number;
   expiredProposalsDeleted: number;
+  expiredMeetupsDeleted: number;
   verificationDeleted: number;
   spendRowsDeleted: number;
   passportStamped: number;
@@ -70,6 +71,13 @@ export async function runBookingGc(env: AuthEnv): Promise<{
     .delete(proposals)
     .where(lt(proposals.expiresAt, new Date(now)))
     .returning({ id: proposals.id });
+
+  // Group invite links: participants cascade with the meetup row, so
+  // their starting points don't outlive the 7-day link.
+  const meetupsRes = await db
+    .delete(meetups)
+    .where(lt(meetups.expiresAt, new Date(now)))
+    .returning({ id: meetups.id });
 
   /* Better Auth's `verification` table backs magic-link sign-in: each
    * sendMagicLink writes a row with a 15-min expiry. Better Auth checks
@@ -100,6 +108,7 @@ export async function runBookingGc(env: AuthEnv): Promise<{
     spendRowsDeleted: spendRes.length,
     attemptLogDeleted: attemptsRes.length,
     expiredProposalsDeleted: proposalsRes.length,
+    expiredMeetupsDeleted: meetupsRes.length,
     verificationDeleted: verificationRes.length,
   };
 }

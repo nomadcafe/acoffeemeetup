@@ -147,6 +147,23 @@ const PAGE_COPY: Record<StaticPage, Record<Locale, PageCopy>> = {
 /** Proposal share links: `/p/<uuid>`, optionally locale-prefixed (the
  *  sender's language, so the preview reads in it). */
 const PROPOSAL_PATH_RE = /^\/(?:(en|ja|zh)\/)?p\/([0-9a-f-]{36})\/?$/i;
+/** Group invite links: `/m/<uuid>` — each person adds where they're
+ *  coming from. Static copy (no D1 read): the page holds no café yet. */
+const MEETUP_PATH_RE = /^\/(?:(en|ja|zh)\/)?m\/([0-9a-f-]{36})\/?$/i;
+const MEETUP_COPY: Record<Locale, { title: string; description: string }> = {
+  en: {
+    title: 'Where are you coming from? ☕',
+    description: 'Add your starting point — a station or neighborhood is enough. ACoffee then finds a café that’s fair for everyone.',
+  },
+  ja: {
+    title: 'どこから来る？☕',
+    description: '出発地を入力してください（駅名やエリアでOK）。全員にとって公平なカフェを ACoffee が探します。',
+  },
+  zh: {
+    title: '你从哪里出发？☕',
+    description: '填一下你的出发地（车站或街区就行），ACoffee 会找一家对大家都公平的咖啡店。',
+  },
+};
 const PAGE_PATH_RE = /^\/(?:(en|ja|zh)\/)?(updatelog|passport)\/?$/;
 const LOCALES: Locale[] = ['en', 'ja', 'zh'];
 
@@ -373,6 +390,34 @@ export const onRequest: PagesFunction<AuthEnv> = async (context) => {
       alternatesFor(url.origin, `/${page}`),
       `${url.origin}/og/home-${locale}.png`,
     ).transform(response);
+  }
+
+  const meetupMatch = url.pathname.match(MEETUP_PATH_RE);
+  if (meetupMatch) {
+    const locale = (meetupMatch[1] as Locale | undefined) ?? 'en';
+    const copy = MEETUP_COPY[locale];
+    const response = await next();
+    const ctype = response.headers.get('content-type') ?? '';
+    if (!ctype.includes('text/html')) return response;
+    const pageUrl = `${url.origin}${url.pathname}`;
+    const image = `${url.origin}/og/home-${locale}.png`;
+    return new HTMLRewriter()
+      .on('meta[name="robots"]', new MetaTagSetter('name', 'robots', 'noindex, nofollow'))
+      .on('link[rel="alternate"]', new AlternateSetter(null))
+      .on('html', new HtmlLangSetter(SEO_COPY[locale].htmlLang))
+      .on('title', new TitleSetter(`${copy.title} — ACoffee`))
+      .on('meta[name="description"]', new MetaTagSetter('name', 'description', copy.description))
+      .on('meta[property="og:title"]', new MetaTagSetter('property', 'og:title', copy.title))
+      .on('meta[property="og:description"]', new MetaTagSetter('property', 'og:description', copy.description))
+      .on('meta[property="og:url"]', new MetaTagSetter('property', 'og:url', pageUrl))
+      .on('meta[property="og:locale"]', new MetaTagSetter('property', 'og:locale', SEO_COPY[locale].ogLocale))
+      .on('meta[property="og:image"]', new MetaTagSetter('property', 'og:image', image))
+      .on('meta[name="twitter:card"]', new MetaTagSetter('name', 'twitter:card', 'summary_large_image'))
+      .on('meta[name="twitter:title"]', new MetaTagSetter('name', 'twitter:title', copy.title))
+      .on('meta[name="twitter:description"]', new MetaTagSetter('name', 'twitter:description', copy.description))
+      .on('meta[name="twitter:image"]', new MetaTagSetter('name', 'twitter:image', image))
+      .on('link[rel="canonical"]', new CanonicalSetter(pageUrl))
+      .transform(response);
   }
 
   const proposalMatch = url.pathname.match(PROPOSAL_PATH_RE);

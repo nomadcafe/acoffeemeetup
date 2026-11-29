@@ -18,6 +18,14 @@ export type ChangelogEntry = {
 export const changelogByLocale: Record<Locale, ChangelogEntry[]> = {
   en: [
     {
+      isoDate: '2026-11-29',
+      title: 'Invite links: everyone adds their own starting point',
+      bullets: [
+        'Don\'t know where your friends are coming from? Send a link instead. Each person adds a station or neighbourhood, and once two or three are in, anyone in the group can find a café that\'s fair for everyone.',
+        'No account needed. The link lasts 7 days, and if you\'re signed in we email you when everyone has joined.',
+      ],
+    },
+    {
       isoDate: '2026-11-20',
       title: 'Profiles and account, rebuilt',
       bullets: [
@@ -192,6 +200,14 @@ export const changelogByLocale: Record<Locale, ChangelogEntry[]> = {
   ],
   ja: [
     {
+      isoDate: '2026-11-29',
+      title: '招待リンク：それぞれが自分の出発地を入力',
+      bullets: [
+        '友だちの出発地がわからなくても、リンクを送るだけ。各自が駅名やエリアを入力し、2〜3 人そろえば、誰でも全員に公平なカフェを探せます。',
+        'アカウント不要。リンクは 7 日間有効で、サインインしていれば全員そろった時にメールでお知らせします。',
+      ],
+    },
+    {
       isoDate: '2026-11-20',
       title: 'プロフィールとアカウントを作り直しました',
       bullets: [
@@ -365,6 +381,14 @@ export const changelogByLocale: Record<Locale, ChangelogEntry[]> = {
     },
   ],
   zh: [
+    {
+      isoDate: '2026-11-29',
+      title: '邀请链接：每个人自己填出发地',
+      bullets: [
+        '不知道朋友从哪里出发？发个链接就行。每人填一个车站或街区，两三个人到齐后，群里任何人都能找一家对大家都公平的咖啡店。',
+        '无需注册，链接 7 天有效；如果你已登录，人齐时会发邮件通知你。',
+      ],
+    },
     {
       isoDate: '2026-11-20',
       title: '个人主页和账户全面重做',

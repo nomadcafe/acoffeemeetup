@@ -35,6 +35,7 @@ import {
   isPassportPath,
   matchProfileUsername,
   matchProposalId,
+  matchMeetupId,
 } from './routes';
 import { useTrackPageViews } from './utils/analytics';
 import './App.css';
@@ -96,6 +97,11 @@ const ConfirmBookingPage = lazy(() =>
 const ProposalPage = lazy(() =>
   reloadOnChunkError(
     import('./components/ProposalPage').then((m) => ({ default: m.ProposalPage })),
+  ),
+);
+const MeetupPage = lazy(() =>
+  reloadOnChunkError(
+    import('./components/MeetupPage').then((m) => ({ default: m.MeetupPage })),
   ),
 );
 const PublicProfilePage = lazy(() =>
@@ -289,6 +295,15 @@ function AppRoute() {
     body = (
       <Suspense fallback={<div className="routeFallback" aria-hidden="true" />}>
         <ProposalPage id={pid} />
+      </Suspense>
+    );
+  } else if (matchMeetupId(logicalPath) != null) {
+    // Maps SDK for the starting-point autocomplete.
+    loadMaps = true;
+    const mid = matchMeetupId(logicalPath)!;
+    body = (
+      <Suspense fallback={<div className="routeFallback" aria-hidden="true" />}>
+        <MeetupPage id={mid} />
       </Suspense>
     );
   } else if (matchProfileUsername(logicalPath) != null) {

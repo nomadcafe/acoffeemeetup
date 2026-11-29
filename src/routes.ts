@@ -52,6 +52,15 @@ export function matchProposalId(logicalPath: string): string | null {
   return m ? m[1] : null;
 }
 
+/** Group invite links live at /m/<id>: each person adds their own
+ *  starting point, then anyone runs the normal search with them. */
+const MEETUP_PATH_REGEX = /^\/m\/([0-9a-f-]{36})$/i;
+
+export function matchMeetupId(logicalPath: string): string | null {
+  const m = logicalPath.match(MEETUP_PATH_REGEX);
+  return m ? m[1].toLowerCase() : null;
+}
+
 /** Same shape the server enforces in functions/_lib/username.ts.
  *  Anything matching this AND not already a known route is a profile slug. */
 const USERNAME_PATH_REGEX = /^\/([a-z][a-z0-9_-]{2,29})$/;
@@ -75,6 +84,7 @@ export function isPublicProfilePath(logicalPath: string): boolean {
     isBookingCancelPath(logicalPath) ||
     isBookingConfirmPath(logicalPath) ||
     matchProposalId(logicalPath) != null ||
+    matchMeetupId(logicalPath) != null ||
     logicalPath === '/updatelog' ||
     logicalPath.startsWith('/updatelog/')
   ) {
